@@ -1,0 +1,55 @@
+clc; clear; close all;
+
+filename = 'sample.wav';
+[y, Fs] = audioread(filename);
+
+
+Fs1 = 50000;
+y = resample(y, Fs1 , Fs);
+Fs = Fs1;
+disp(Fs);
+t Nsamp = length(y);= (0:Nsamp-1)/Fs;
+
+n = 8;
+L = 2^n;
+y_quant = round((y + 1) * (L-1)/2);
+y_quant = uint8(y_quant);
+
+bits_tx = de2bi(y_quant, n, 'left-msb');
+bits_tx = reshape(bits_tx.', 1, []);      
+
+SNR_dB = 10;
+M = 2;
+
+modSig = pskmod(double(bits_tx), M);
+rx = awgn(modSig, SNR_dB, 'measured');
+rxbits = pskdemod(rx, M);
+rxbits = rxbits(:).';                     
+
+numErrors = sum(bits_tx ~= rxbits);
+Nbits = length(bits_tx);
+BER = numErrors / Nbits;
+fprintf('SNR = %d dB --> BER = %.6f (%d errors out of %d bits)\n', ...
+        SNR_dB, BER, numErrors, Nbits);
+
+rxbits_grouped = reshape(rxbits, n, []).';
+y_rx_quant = bi2de(rxbits_grouped, 'left-msb');
+y_rx = double(y_rx_quant) * 2/(L-1) - 1;
+
+sound(y, Fs);
+pause(length(y)/Fs + 1);
+sound(y_rx, Fs);
+
+figure;
+subplot(2,1,1); 
+plot(t, y);     
+title('Original audio'); 
+xlabel('Time (s)');
+
+%fprintf('length(t) = %d, length(y) = %d, length(y_rx) = %d\n', length(t), length(y), length(y_rx));
+
+subplot(2,1,2);
+t1 = 1:length(y_rx)
+plot(t1, y_rx);  
+title(sprintf('Received audio (SNR=%d dB)', SNR_dB)); 
+xlabel('Time (s)');
